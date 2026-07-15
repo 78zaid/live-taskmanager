@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'ajax';
+import axios from 'axios';
 import { io } from 'socket.io-client';
 
 // YOUR LIVE RENDER BACKEND LINK
