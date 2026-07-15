@@ -1,7 +1,6 @@
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
-const cors = require("cors");
 const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
@@ -31,47 +30,46 @@ const TaskSchema = new mongoose.Schema({
 });
 const Task = mongoose.model("Task", TaskSchema);
 
-// --- APP & MIDDLEWARE CONFIG ---
+// --- APP CONFIG ---
 const app = express();
-
-// 1. Explicitly list the exact domains that are allowed to make requests
-const allowedOrigins = [
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "https://task-manager-backend-yt9a.onrender.com",
-  "https://taskmanager-backend-c8f9.onrender.com"
-];
-
-// 2. Updated Express CORS policy (Dynamic Matching + Preflight Handling)
-app.use(cors({
-  origin: function (origin, callback) {
-    // Allow server-to-server or tools like Postman (where origin is undefined)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1 || origin.includes("onrender.com")) {
-      return callback(null, true);
-    } else {
-      return callback(new Error("CORS Policy Violation"));
-    }
-  },
-  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  credentials: true,
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
-
 app.use(express.json());
+
+// 1. MANUALLY FORCE VALID CORS HEADERS ON ALL INCOMING REQUESTS
+app.use((req, res, next) => {
+  const allowedOrigins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://task-manager-backend-yt9a.onrender.com",
+    "https://taskmanager-backend-c8f9.onrender.com"
+  ];
+  const origin = req.headers.origin;
+
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+  } else {
+    // Fallback to let Render's internal checks through
+    res.setHeader("Access-Control-Allow-Origin", "https://task-manager-backend-yt9a.onrender.com");
+  }
+
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+
+  // Handle immediate preflight browser checks
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 const server = http.createServer(app);
 
-// 3. Updated Socket.io instance settings matching the exact same rules
+// 2. CONFIGURE SOCKET.IO TO ALLOW EVERY INBOUND HANDSHAKE
 const io = new Server(server, {
   cors: { 
-    origin: function (origin, callback) {
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.indexOf(origin) !== -1 || origin.includes("onrender.com")) {
-        return callback(null, true);
-      } else {
-        return callback(new Error("CORS Policy Violation"));
-      }
+    origin: (origin, callback) => {
+      // Bypasses the strict wildcard rule by instantly saying 'Yes' to the incoming request domain
+      callback(null, true);
     },
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     credentials: true
@@ -146,7 +144,6 @@ app.post("/api/tasks", authenticateToken, async (req, res) => {
     });
     await task.save();
     
-    // Broadcast real-time update with user ID namespace
     io.emit("task_created", { task, userId: req.user.id });
     res.json(task);
   } catch (err) {
@@ -171,6 +168,6 @@ io.on("connection", (socket) => {
   console.log("🔌 Live client connected to websockets:", socket.id);
 });
 
-// 4. Dynamic port assignment (Render assigns ports dynamically using process.env.PORT)
+// Dynamic port assignment for hosting environments
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`🚀 Secure Server running on port ${PORT}`));
