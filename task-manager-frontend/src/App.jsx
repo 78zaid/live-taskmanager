@@ -2,8 +2,16 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { io } from 'socket.io-client';
 
-const socket = io('http://localhost:5000');
-const API_URL = 'http://localhost:5000/api';
+//  YOUR LIVE RENDER BACKEND LINK
+const PRODUCTION_URL = 'https://taskmanager-backend-c8f9.onrender.com';
+
+// Fallback logic: check if the browser window is local, otherwise use the live cloud address
+const BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
+  ? 'http://localhost:5000' 
+  : PRODUCTION_URL;
+
+const socket = io(BACKEND_URL);
+const API_URL = `${BACKEND_URL}/api`;
 
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem('token') || '');
@@ -42,7 +50,6 @@ export default function App() {
 
     // --- REAL-TIME WEBSOCKET WORK ---
     socket.on('task_created', (payload) => {
-      // Only append if it belongs to this current user
       const decodedUser = JSON.parse(atob(token.split('.')[1]));
       if (payload.userId === decodedUser.id) {
         setTasks((prev) => [...prev, payload.task]);
@@ -114,7 +121,6 @@ export default function App() {
     }
   };
 
-  // --- IF VISITOR IS LOGGED OUT: SHOW AUTH SCREEN ---
   if (!token) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
@@ -150,7 +156,6 @@ export default function App() {
     );
   }
 
-  // --- IF USER IS LOGGED IN: SHOW APPLICATION ---
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 font-sans">
       <nav className="bg-white shadow-sm border-b border-gray-200 px-6 py-4 flex justify-between items-center">
@@ -164,7 +169,6 @@ export default function App() {
       </nav>
 
       <div className="max-w-6xl mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* Creation Form */}
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
           <h2 className="text-lg font-semibold text-gray-700 mb-4">Create New Task</h2>
           <form onSubmit={createTask} className="space-y-4">
@@ -190,7 +194,6 @@ export default function App() {
           </form>
         </div>
 
-        {/* Live List Container */}
         <div className="md:col-span-2 space-y-4">
           <h2 className="text-xl font-bold text-gray-800">Active Workspace ({tasks.length})</h2>
           <div className="space-y-3">
@@ -209,7 +212,6 @@ export default function App() {
                     </div>
                     {task.description && <p className="text-gray-500 text-sm mt-1">{task.description}</p>}
                   </div>
-                  {/* Delete Button */}
                   <button onClick={() => deleteTask(task._id)} className="p-2 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition" title="Delete Task">
                     🗑️
                   </button>

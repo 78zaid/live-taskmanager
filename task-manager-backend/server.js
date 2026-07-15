@@ -9,10 +9,12 @@ const bcrypt = require("bcryptjs");
 const JWT_SECRET = "super_secret_key_change_me_later";
 
 // --- MONGOOSE DATABASE CONNECTION ---
-mongoose.connect("mongodb://127.0.0.1:27017/taskmanager")
+// It will look for the cloud database environment variable first, then fall back to local!
+const mongoURI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/taskmanager";
+
+mongoose.connect(mongoURI)
   .then(() => console.log("💾 Connected to MongoDB successfully!"))
   .catch(err => console.error("Database connection failed:", err));
-
 // --- MONGOOSE SCHEMAS (MODELS) ---
 const UserSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true },
