@@ -6,15 +6,15 @@ const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 
-const JWT_SECRET = "super_secret_key_change_me_later";
+const JWT_SECRET = process.env.JWT_SECRET || "super_secret_key_change_me_later";
 
 // --- MONGOOSE DATABASE CONNECTION ---
-// It will look for the cloud database environment variable first, then fall back to local!
 const mongoURI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/taskmanager";
 
 mongoose.connect(mongoURI)
   .then(() => console.log("💾 Connected to MongoDB successfully!"))
   .catch(err => console.error("Database connection failed:", err));
+
 // --- MONGOOSE SCHEMAS (MODELS) ---
 const UserSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true },
@@ -33,12 +33,24 @@ const Task = mongoose.model("Task", TaskSchema);
 
 // --- APP & MIDDLEWARE CONFIG ---
 const app = express();
-app.use(cors());
+
+// 1. Updated CORS to accept requests from localhost and production builds smoothly
+app.use(cors({
+  origin: "*", 
+  methods: ["GET", "POST", "PUT", "DELETE"],
+  credentials: true
+}));
+
 app.use(express.json());
 
 const server = http.createServer(app);
+
+// 2. Updated Socket.io CORS rules to accept multi-origin environments
 const io = new Server(server, {
-  cors: { origin: "http://localhost:5173", methods: ["GET", "POST", "DELETE"] }
+  cors: { 
+    origin: "*", 
+    methods: ["GET", "POST", "PUT", "DELETE"] 
+  }
 });
 
 // Auth Middleware to verify tokens on task routes
@@ -134,4 +146,6 @@ io.on("connection", (socket) => {
   console.log("🔌 Live client connected to websockets:", socket.id);
 });
 
-server.listen(5000, () => console.log("🚀 Secure Server running on http://localhost:5000"));
+// 3. Dynamic port assignment (Render assigns ports dynamically using process.env.PORT)
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => console.log(`🚀 Secure Server running on port ${PORT}`));
