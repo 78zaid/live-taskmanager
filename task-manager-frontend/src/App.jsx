@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import axios from 'ajax';
 import { io } from 'socket.io-client';
 
-//  YOUR LIVE RENDER BACKEND LINK
+// YOUR LIVE RENDER BACKEND LINK
 const PRODUCTION_URL = 'https://taskmanager-backend-c8f9.onrender.com';
 
 // Fallback logic: check if the browser window is local, otherwise use the live cloud address
@@ -48,17 +48,29 @@ export default function App() {
     };
     fetchTasks();
 
+    // Safely extract current user ID once per token update
+    let currentUserId = null;
+    try {
+      const payload = token.split('.')[1];
+      if (payload) {
+        const decodedUser = JSON.parse(atob(payload));
+        currentUserId = decodedUser.id;
+      }
+    } catch (err) {
+      console.error("Failed to decode token safely:", err);
+    }
+
     // --- REAL-TIME WEBSOCKET WORK ---
     socket.on('task_created', (payload) => {
-      const decodedUser = JSON.parse(atob(token.split('.')[1]));
-      if (payload.userId === decodedUser.id) {
+      // Safely match the task user ID using the verified variable
+      if (currentUserId && payload.userId === currentUserId) {
         setTasks((prev) => [...prev, payload.task]);
       }
     });
 
     socket.on('task_deleted', (payload) => {
-      const decodedUser = JSON.parse(atob(token.split('.')[1]));
-      if (payload.userId === decodedUser.id) {
+      // Safely match the task user ID using the verified variable
+      if (currentUserId && payload.userId === currentUserId) {
         setTasks((prev) => prev.filter((t) => t._id !== payload.id));
       }
     });
