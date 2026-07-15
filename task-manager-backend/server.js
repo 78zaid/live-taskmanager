@@ -34,22 +34,47 @@ const Task = mongoose.model("Task", TaskSchema);
 // --- APP & MIDDLEWARE CONFIG ---
 const app = express();
 
-// 1. Updated CORS to accept requests from localhost and production builds smoothly
+// 1. Explicitly list the exact domains that are allowed to make requests
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://task-manager-backend-yt9a.onrender.com",
+  "https://taskmanager-backend-c8f9.onrender.com"
+];
+
+// 2. Updated Express CORS policy (Dynamic Matching + Preflight Handling)
 app.use(cors({
-  origin: "*", 
-  methods: ["GET", "POST", "PUT", "DELETE"],
-  credentials: true
+  origin: function (origin, callback) {
+    // Allow server-to-server or tools like Postman (where origin is undefined)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1 || origin.includes("onrender.com")) {
+      return callback(null, true);
+    } else {
+      return callback(new Error("CORS Policy Violation"));
+    }
+  },
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  credentials: true,
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 app.use(express.json());
 
 const server = http.createServer(app);
 
-// 2. Updated Socket.io CORS rules to accept multi-origin environments
+// 3. Updated Socket.io instance settings matching the exact same rules
 const io = new Server(server, {
   cors: { 
-    origin: "*", 
-    methods: ["GET", "POST", "PUT", "DELETE"] 
+    origin: function (origin, callback) {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.indexOf(origin) !== -1 || origin.includes("onrender.com")) {
+        return callback(null, true);
+      } else {
+        return callback(new Error("CORS Policy Violation"));
+      }
+    },
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    credentials: true
   }
 });
 
@@ -146,6 +171,6 @@ io.on("connection", (socket) => {
   console.log("🔌 Live client connected to websockets:", socket.id);
 });
 
-// 3. Dynamic port assignment (Render assigns ports dynamically using process.env.PORT)
+// 4. Dynamic port assignment (Render assigns ports dynamically using process.env.PORT)
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`🚀 Secure Server running on port ${PORT}`));
